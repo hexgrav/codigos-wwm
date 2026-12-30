@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Códigos WWM — HexLab</title>
+<style>
+  /* Visual futurista com efeitos portados do React Bits para HTML/JS puro:
+     Lightning (fundo), Specular Button (brilho nos botões), Ghost Cursor (rastro),
+     Silk (brilho fluindo no HUD), Shiny/Gradient Text (título), Spotlight Card (grade). */
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#05060a;color:#e8ecf5;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;overflow-x:hidden;
+    background-image:radial-gradient(900px 500px at 80% -10%,rgba(255,46,80,.20),transparent 60%),
+    radial-gradient(800px 500px at 0% 110%,rgba(0,220,255,.14),transparent 60%),
+    linear-gradient(rgba(0,220,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(0,220,255,.05) 1px,transparent 1px);
+    background-size:auto,auto,44px 44px,44px 44px;padding:28px 16px 60px}
+  #lightning{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.85}
+  #ghost{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+  .wrap{max-width:880px;margin:0 auto;position:relative;z-index:2;animation:rise .6s ease both}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  .tag{letter-spacing:.35em;font-size:11px;color:#00dcff;text-transform:uppercase;text-shadow:0 0 12px rgba(0,220,255,.7)}
+  h1{font-size:clamp(34px,7vw,58px);font-weight:900;letter-spacing:.02em;line-height:1.02;margin:8px 0 6px}
+  h1 .neon{background:linear-gradient(100deg,#ff2e50 20%,#ffd7de 40%,#ff2e50 55%,#b3002b 80%);
+    background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 16px rgba(255,46,80,.55));animation:shine 3.2s linear infinite}
+  @keyframes shine{to{background-position:-220% 0}}
+  .sub{color:#9aa7c2;font-size:15px;margin-bottom:24px;max-width:640px}
+  .hud{position:relative;overflow:hidden;background:rgba(13,17,28,.82);border:1px solid rgba(0,220,255,.35);border-radius:18px;padding:22px;
+    box-shadow:0 0 0 1px rgba(255,46,80,.12),0 18px 50px rgba(0,0,0,.55),inset 0 0 34px rgba(0,220,255,.05);backdrop-filter:blur(6px)}
+  /* Silk: brilho fluindo + spotlight que segue o mouse (foil do Profile Card) */
+  .hud::before{content:"";position:absolute;inset:-40%;pointer-events:none;opacity:.5;
+    background:linear-gradient(115deg,transparent 42%,rgba(0,220,255,.10) 50%,rgba(255,46,80,.12) 56%,transparent 66%);
+    animation:silk 7s ease-in-out infinite alternate}
+  @keyframes silk{from{transform:translateX(-16%) rotate(0deg)}to{transform:translateX(16%) rotate(2deg)}}
+  .hud::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(340px circle at var(--hx,50%) var(--hy,0%),rgba(255,255,255,.09),transparent 65%)}
+  .hud>*{position:relative;z-index:1}
+  .counter{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+  .counter .num{font-size:58px;font-weight:900;line-height:1;text-shadow:0 0 22px rgba(0,220,255,.35)}
+  .counter .num small{font-size:22px;color:#9aa7c2;font-weight:700}
+  .counter .num.pop{animation:pop .35s ease}
+  @keyframes pop{40%{transform:scale(1.09);text-shadow:0 0 30px rgba(43,255,136,.8)}}
+  .counter .lbl{color:#9aa7c2;font-size:13px;letter-spacing:.18em;text-transform:uppercase}
+  .pct{font-size:13px;font-weight:800;color:#2bff88;border:1px solid rgba(43,255,136,.5);border-radius:99px;
+    padding:5px 12px;background:rgba(43,255,136,.08);box-shadow:0 0 14px rgba(43,255,136,.25)}
+  .bar{height:12px;border-radius:99px;background:#171d2e;overflow:hidden;margin:16px 0 20px;border:1px solid rgba(255,255,255,.07)}
+  .bar i{display:block;height:100%;width:0;border-radius:99px;transition:width .35s;
+    background:linear-gradient(90deg,#00dcff,#2bff88),repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 10px,transparent 10px 20px);
+    background-blend-mode:overlay;box-shadow:0 0 16px rgba(43,255,136,.65);animation:flow 1.2s linear infinite}
+  @keyframes flow{to{background-position:0 0,28px 0}}
+  .next{font-family:Consolas,monospace;font-size:15px;color:#9aa7c2;margin-bottom:12px}
+  .next b{color:#fff;font-size:20px;letter-spacing:.1em;text-shadow:0 0 14px rgba(255,46,80,.65)}
+  .actions{display:grid;grid-template-columns:1fr auto;gap:12px}
+  @media(max-width:560px){.actions{grid-template-columns:1fr}}
+  button{cursor:pointer;border:0;border-radius:14px;font-weight:900;letter-spacing:.06em;transition:transform .08s,filter .15s}
+  button:active{transform:scale(.98)}
+  /* Specular Button: brilho especular que segue o mouse + varredura de luz no hover */
+  .specular{position:relative;overflow:hidden;isolation:isolate}
+  .specular::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .25s;
+    background:radial-gradient(190px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.5),rgba(255,255,255,.08) 45%,transparent 70%)}
+  .specular:hover::before{opacity:1}
+  .specular::after{content:"";position:absolute;top:0;bottom:0;width:55%;left:-70%;z-index:0;pointer-events:none;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-18deg);transition:left .55s ease}
+  .specular:hover::after{left:120%}
+  .specular span{position:relative;z-index:1}
+  #copyNext{padding:20px;font-size:20px;color:#fff;background:linear-gradient(135deg,#ff2e50,#b3002b);
+    box-shadow:0 0 26px rgba(255,46,80,.5),inset 0 1px 0 rgba(255,255,255,.35)}
+  #copyNext:hover{filter:brightness(1.12)}
+  #update{padding:20px 22px;font-size:16px;color:#00dcff;background:rgba(0,220,255,.08);border:1px solid rgba(0,220,255,.55);
+    box-shadow:0 0 18px rgba(0,220,255,.22)}
+  #update:hover{background:rgba(0,220,255,.16)}
+  .msg{min-height:22px;margin-top:14px;font-size:14px;color:#2bff88}
+  .tools{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0 14px}
+  .tools button{padding:10px 16px;font-size:13px;color:#c8d3ea;background:#101625;border:1px solid rgba(255,255,255,.12)}
+  .tools input{flex:1;min-width:180px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.14);
+    background:#0b0f1a;color:#fff;font-size:14px;outline:none}
+  .tools input:focus{border-color:rgba(0,220,255,.6);box-shadow:0 0 14px rgba(0,220,255,.25)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
+  /* Spotlight Card: luz segue o mouse dentro de cada código */
+  .code{position:relative;overflow:hidden;padding:13px 12px;border-radius:13px;font-family:Consolas,monospace;font-size:15px;
+    letter-spacing:.05em;text-align:center;cursor:pointer;user-select:none;border:1px solid;
+    transition:filter .12s,transform .12s}
+  .code::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;
+    background:radial-gradient(120px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.22),transparent 70%)}
+  .code:hover{filter:brightness(1.25);transform:translateY(-2px)}
+  .code:hover::before{opacity:1}
+  .code.todo{color:#ff8296;background:rgba(255,46,80,.10);border-color:rgba(255,46,80,.55);box-shadow:inset 0 0 18px rgba(255,46,80,.08)}
+  .code.done{color:#5cffb0;background:rgba(43,255,136,.10);border-color:rgba(43,255,136,.55);box-shadow:0 0 14px rgba(43,255,136,.18)}
+  footer{margin-top:34px;color:#68748f;font-size:13px;line-height:1.6}
+  footer a{color:#00dcff}
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+    #lightning,#ghost{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="lightning"></canvas>
+<canvas id="ghost"></canvas>
+<div class="wrap">
+  <div class="tag">⬡ HexLab · Where Winds Meet</div>
+  <h1>CÓDIGOS <span class="neon">WWM</span></h1>
+  <p class="sub">Clica, copia, cola no jogo. Vermelho = falta · Verde = já foi. Teu progresso fica salvo neste navegador — volta quando quiser que continua de onde parou.</p>
+
+  <section class="hud" id="hud">
+    <div class="counter">
+      <div><div class="lbl">Progresso</div><div class="num" id="num"><span id="done">0</span><small>/<span id="total">0</span></small></div></div>
+      <div style="display:flex;flex-direction:column;align-items:end;gap:8px">
+        <div class="pct" id="pct">0%</div>
+        <div class="lbl" id="updated">lista de —</div>
+      </div>
+    </div>
+    <div class="bar"><i id="fill"></i></div>
+    <div class="next">Próximo: <b id="nextCode">—</b></div>
+    <div class="actions">
+      <button id="copyNext" class="specular"><span>📋 COPIAR PRÓXIMO CÓDIGO</span></button>
+      <button id="update" class="specular"><span>⟳ ATUALIZAR</span></button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </section>
+
+  <div class="tools">
+    <input id="search" placeholder="Buscar código…">
+    <button id="skip" class="specular"><span>Pular este</span></button>
+    <button id="reset" class="specular"><span>Zerar progresso</span></button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    No jogo: Configurações &gt; Outro &gt; Exchange Code, um código por vez.<br>
+    Lista conferida em <a href="https://codes.yar.gg/" target="_blank" rel="noopener">codes.yar.gg</a> e atualizada automaticamente neste repositório — o botão ATUALIZAR busca a lista mais nova sem precisar baixar nada de novo.
+    Código que o jogo recusar pode ter expirado ou já ter sido usado na tua conta; pula ele e segue.
+  </footer>
+</div>
+<script>
+const KEY='codigos-wwm-usados-v1';
+let codes=[], used=new Set(JSON.parse(localStorage.getItem(KEY)||'[]'));
+const $=id=>document.getElementById(id);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function save(){localStorage.setItem(KEY,JSON.stringify([...used]))}
+function next(){return codes.find(c=>!used.has(c))}
+/* Decrypted Text (React Bits): o próximo código "decodifica" ao trocar */
+let lastNext=null, scrambleTimer=null;
+function scramble(el,text){
+  if(reduced||text.length>14){el.textContent=text;return}
+  const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@$';
+  let frame=0; clearInterval(scrambleTimer);
+  scrambleTimer=setInterval(()=>{
+    frame++;
+    el.textContent=[...text].map((ch,i)=>i<frame/2?ch:chars[Math.random()*chars.length|0]).join('');
+    if(frame/2>=text.length){clearInterval(scrambleTimer);el.textContent=text}
+  },30);
+}
+let lastDone=-1;
+function render(){
+  const done=codes.filter(c=>used.has(c)).length;
+  $('done').textContent=done;
+  $('total').textContent=codes.length;
+  $('pct').textContent=(codes.length?Math.round(100*done/codes.length):0)+'%';
+  $('fill').style.width=(codes.length?100*done/codes.length:0)+'%';
+  if(done!==lastDone&&lastDone>=0){$('num').classList.remove('pop');void $('num').offsetWidth;$('num').classList.add('pop')}
+  lastDone=done;
+  const n=next()||'TODOS FEITOS 🎉';
+  if(n!==lastNext){lastNext=n;scramble($('nextCode'),n)}
+  const q=$('search').value.trim().toUpperCase();
+  $('grid').innerHTML=codes.filter(c=>!q||c.includes(q)).map(c=>
+    `<div class="code ${used.has(c)?'done':'todo'}" data-c="${c}" title="Clicar copia e marca">${used.has(c)?'✓ ':''}${c}</div>`).join('');
+  document.querySelectorAll('.code').forEach(el=>el.onclick=()=>copy(el.dataset.c));
+}
+async function copy(code){
+  if(!code){$('msg').textContent='Nada pendente. 🎉';return}
+  try{await navigator.clipboard.writeText(code)}
+  catch(e){const t=document.createElement('textarea');t.value=code;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+  used.add(code);save();render();
+  $('msg').textContent='✓ Copiado: '+code+' — cola no jogo e clica de novo pro próximo.';
+}
+async function load(announce){
+  try{
+    const r=await fetch('codigos.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw 0;
+    const d=await r.json();
+    const before=codes.length;
+    codes=d.codigos||[];
+    $('updated').textContent='lista de '+(d.atualizado_em||'—');
+    render();
+    if(announce)$('msg').textContent='⟳ Lista atualizada: '+codes.length+' códigos'+(before&&codes.length!==before?' (antes eram '+before+')':'')+'. Teu progresso continua salvo.';
+  }catch(e){
+    if(announce)$('msg').textContent='Não consegui buscar a lista agora — confere a internet e tenta de novo. Teu progresso segue salvo.';
+  }
+}
+$('copyNext').onclick=()=>copy(next());
+$('update').onclick=()=>load(true);
+$('skip').onclick=()=>{const n=next();if(n){used.add(n);save();render();$('msg').textContent='Pulado: '+n}};
+$('reset').onclick=()=>{if(confirm('Zerar todo o progresso salvo?')){used.clear();save();render();$('msg').textContent='Progresso zerado.'}};
+$('search').oninput=render;
+load(false);
+
+/* ---- Efeitos React Bits portados (leves, sem biblioteca) ---- */
+const finePointer=matchMedia('(pointer: fine)').matches;
+/* Specular/Spotlight: brilho segue o mouse em botões, HUD e cards */
+if(finePointer){
+  document.addEventListener('pointermove',e=>{
+    const t=e.target.closest('.specular,.code');
+    if(t){const r=t.getBoundingClientRect();
+      t.style.setProperty('--mx',(e.clientX-r.left)+'px');
+      t.style.setProperty('--my',(e.clientY-r.top)+'px')}
+    const hud=$('hud'),r=hud.getBoundingClientRect();
+    hud.style.setProperty('--hx',(e.clientX-r.left)+'px');
+    hud.style.setProperty('--hy',(e.clientY-r.top)+'px');
+  },{passive:true});
+}
+/* Lightning: raios neon suaves nas laterais do fundo */
+(function(){
+  if(reduced)return;
+  const cv=$('lightning'),ctx=cv.getContext('2d');let W,H,bolts=[],last=0;
+  function size(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+  size();addEventListener('resize',size);
+  function makeBolt(){
+    const side=Math.random()<.5, x0=side?Math.random()*W*.22:W-Math.random()*W*.22;
+    const pts=[[x0,-20]];let x=x0,y=-20;
+    while(y<H+20){y+=40+Math.random()*70;x+=(Math.random()-.5)*90;pts.push([x,y])}
+    return{pts,hue:Math.random()<.65?'255,46,80':'0,220,255',life:0,max:26+Math.random()*30};
+  }
+  function draw(t){
+    requestAnimationFrame(draw);
+    if(document.hidden||t-last<50)return; last=t; /* ~20fps: leve */
+    ctx.clearRect(0,0,W,H);
+    if(bolts.length<3&&Math.random()<.35)bolts.push(makeBolt());
+    bolts=bolts.filter(b=>++b.life<b.max);
+    for(const b of bolts){
+      const a=Math.sin(Math.PI*b.life/b.max)*.75;
+      for(const[w,alpha]of[[7,a*.18],[3,a*.55],[1.4,a]]){
+        ctx.beginPath();b.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+        ctx.strokeStyle=`rgba(${b.hue},${alpha})`;ctx.lineWidth=w;
+        ctx.shadowColor=`rgba(${b.hue},.9)`;ctx.shadowBlur=14;ctx.stroke();
+      }
+    }
+    ctx.shadowBlur=0;
+  }
+  requestAnimationFrame(draw);
+})();
+/* Ghost Cursor: rastro fantasma curto atrás do mouse (só mouse, sem atrapalhar clique) */
+(function(){
+  if(reduced||!finePointer)return;
+  const cv=$('ghost'),ctx=cv.getContext('2d');let W,H,pts=[];
+  function size(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+  size();addEventListener('resize',size);
+  addEventListener('pointermove',e=>{pts.push({x:e.clientX,y:e.clientY,t:performance.now()});
+    if(pts.length>26)pts.shift()},{passive:true});
+  (function draw(){
+    requestAnimationFrame(draw);
+    if(document.hidden)return;
+    ctx.clearRect(0,0,W,H);
+    const now=performance.now();pts=pts.filter(p=>now-p.t<420);
+    pts.forEach((p,i)=>{
+      const k=i/Math.max(1,pts.length-1),age=1-(now-p.t)/420;
+      ctx.beginPath();ctx.arc(p.x,p.y,2+9*k*age,0,7);
+      ctx.fillStyle=k>.6?`rgba(255,46,80,${.20*age*k})`:`rgba(0,220,255,${.16*age*k})`;
+      ctx.shadowColor='rgba(255,46,80,.8)';ctx.shadowBlur=12*k;ctx.fill();
+    });
+    ctx.shadowBlur=0;
+  })();
+})();
+</script>
+</body>
+</html>

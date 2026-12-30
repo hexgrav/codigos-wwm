@@ -1,0 +1,23 @@
+name: Atualizar códigos WWM
+on:
+  schedule:
+    - cron: "0 */6 * * *"   # a cada 6 horas
+  workflow_dispatch: {}      # botão manual na aba Actions
+permissions:
+  contents: write
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/atualizar.py
+      - name: Commitar se a lista mudou
+        run: |
+          git config user.name "hexlab-bot"
+          git config user.email "actions@github.com"
+          git add codigos.json
+          git diff --cached --quiet || git commit -m "Atualiza lista de códigos WWM"
+          git push
