@@ -52,8 +52,7 @@
   @keyframes flow{to{background-position:0 0,28px 0}}
   .next{font-family:Consolas,monospace;font-size:15px;color:#9aa7c2;margin-bottom:12px}
   .next b{color:#fff;font-size:20px;letter-spacing:.1em;text-shadow:0 0 14px rgba(255,46,80,.65)}
-  .actions{display:grid;grid-template-columns:1fr auto;gap:12px}
-  @media(max-width:560px){.actions{grid-template-columns:1fr}}
+  .actions{display:grid;grid-template-columns:1fr;gap:12px}
   button{cursor:pointer;border:0;border-radius:14px;font-weight:900;letter-spacing:.06em;transition:transform .08s,filter .15s}
   button:active{transform:scale(.98)}
   /* Specular Button: brilho especular que segue o mouse + varredura de luz no hover */
@@ -65,10 +64,7 @@
     background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-18deg);transition:left .55s ease}
   .specular:hover::after{left:120%}
   .specular span{position:relative;z-index:1}
-  #copyNext{padding:20px;font-size:20px;color:#fff;background:linear-gradient(135deg,#ff2e50,#b3002b);
-    box-shadow:0 0 26px rgba(255,46,80,.5),inset 0 1px 0 rgba(255,255,255,.35)}
-  #copyNext:hover{filter:brightness(1.12)}
-  #update{padding:20px 22px;font-size:16px;color:#00dcff;background:rgba(0,220,255,.08);border:1px solid rgba(0,220,255,.55);
+  #update{padding:16px 22px;font-size:16px;color:#00dcff;background:rgba(0,220,255,.08);border:1px solid rgba(0,220,255,.55);
     box-shadow:0 0 18px rgba(0,220,255,.22)}
   #update:hover{background:rgba(0,220,255,.16)}
   /* TearTicket (referência do Lucas): bilhete rasgável, código no lugar da foto.
@@ -76,7 +72,7 @@
   .ticket{display:flex;align-items:stretch;margin:4px 0 14px;filter:drop-shadow(0 14px 30px rgba(226,0,0,.28));
     animation:ticketIn .45s cubic-bezier(.2,1.4,.4,1) both;user-select:none}
   @keyframes ticketIn{from{opacity:0;transform:translateY(16px) rotate(-1.2deg)}to{opacity:1;transform:none}}
-  .ticket-main{flex:1;position:relative;overflow:hidden;padding:20px 22px;border-radius:16px 0 0 16px;
+  .ticket-main{flex:1;position:relative;overflow:hidden;padding:20px 22px;border-radius:16px 0 0 16px;cursor:pointer;
     background:linear-gradient(120deg,#73052c,#a3001f 55%,#e20000);border:1px solid rgba(255,255,255,.22);border-right:0}
   .ticket-main::after{content:"";position:absolute;inset:0;pointer-events:none;
     background:radial-gradient(300px circle at var(--mx,30%) var(--my,50%),rgba(255,255,255,.28),transparent 65%)}
@@ -146,14 +142,13 @@
       <div class="ticket-main" id="ticketMain">
         <div class="ticket-tag">⬡ HexLab · cupom WWM</div>
         <div class="ticket-code" id="ticketCode">—</div>
-        <div class="ticket-hint">Rasga o canhoto → o código fica copiado, é só colar no jogo.</div>
+        <div class="ticket-hint">Clica ou rasga o canhoto → o código fica copiado, é só colar no jogo.</div>
       </div>
       <div class="ticket-stub" id="ticketStub" role="button" tabindex="0" aria-label="Rasgar bilhete e copiar o código">
         <span class="scissors">✂️</span>RASGAR<small>arrasta ou clica</small>
       </div>
     </div>
     <div class="actions">
-      <button id="copyNext" class="specular"><span>📋 COPIAR SEM RASGAR</span></button>
       <button id="update" class="specular"><span>⟳ ATUALIZAR</span></button>
     </div>
     <div class="msg" id="msg"></div>
@@ -232,9 +227,8 @@ async function load(announce){
     if(announce)$('msg').textContent='Não consegui buscar a lista agora — confere a internet e tenta de novo. Teu progresso segue salvo.';
   }
 }
-$('copyNext').onclick=()=>copy(next());
-/* TearTicket: rasgar o canhoto copia o código, marca usado e vem o próximo bilhete.
-   Arrastar pro lado (mouse/dedo) ou clicar/Enter rasga. */
+/* TearTicket: só clicar/rasgar o bilhete copia o código, marca usado e vem o próximo.
+   Arrastar o canhoto pro lado (mouse/dedo), clicar no bilhete ou Enter rasga. */
 let tearing=false;
 async function tear(){
   const code=next();
@@ -268,6 +262,7 @@ async function tear(){
   stub.addEventListener('pointercancel',()=>{startX=null;
     stub.style.setProperty('--tx','0px');stub.style.setProperty('--rot','0deg')});
   stub.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tear()}});
+  $('ticketMain').addEventListener('click',()=>tear());
   $('ticketMain').addEventListener('pointermove',e=>{
     const r=e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty('--mx',(e.clientX-r.left)+'px');
