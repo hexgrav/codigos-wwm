@@ -6,15 +6,17 @@
 <title>Códigos WWM — HexLab</title>
 <style>
   /* Visual futurista com efeitos portados do React Bits para HTML/JS puro:
-     Lightning (fundo), Specular Button (brilho nos botões), Ghost Cursor (rastro),
-     Silk (brilho fluindo no HUD), Shiny/Gradient Text (título), Spotlight Card (grade). */
+     MoltenMetal (fundo WebGL vinho/vermelho), Specular Button (brilho nos botões),
+     Ghost Cursor (rastro), Silk (brilho no HUD), Shiny Text (título), Spotlight (grade). */
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:#05060a;color:#e8ecf5;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;overflow-x:hidden;
-    background-image:radial-gradient(900px 500px at 80% -10%,rgba(255,46,80,.20),transparent 60%),
-    radial-gradient(800px 500px at 0% 110%,rgba(0,220,255,.14),transparent 60%),
-    linear-gradient(rgba(0,220,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(0,220,255,.05) 1px,transparent 1px);
-    background-size:auto,auto,44px 44px,44px 44px;padding:28px 16px 60px}
-  #lightning{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.85}
+  body{background:#0a0208;color:#e8ecf5;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;overflow-x:hidden;
+    padding:28px 16px 60px}
+  /* MoltenMetal: metal derretido vinho #73052c -> vermelho #e20000, núcleo branco */
+  #molten{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.95}
+  /* Véu escuro por cima do fundo: mantém o texto legível sem matar o efeito */
+  body::before{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;
+    background:radial-gradient(1000px 620px at 50% 0%,transparent 45%,rgba(5,1,4,.38) 100%),
+    linear-gradient(rgba(5,1,4,.10),rgba(5,1,4,.34))}
   #ghost{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
   .wrap{max-width:880px;margin:0 auto;position:relative;z-index:2;animation:rise .6s ease both}
   @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -90,12 +92,12 @@
   footer a{color:#00dcff}
   @media(prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none!important;transition:none!important}
-    #lightning,#ghost{display:none}
+    #molten,#ghost{display:none}
   }
 </style>
 </head>
 <body>
-<canvas id="lightning"></canvas>
+<canvas id="molten"></canvas>
 <canvas id="ghost"></canvas>
 <div class="wrap">
   <div class="tag">⬡ HexLab · Where Winds Meet</div>
@@ -209,35 +211,127 @@ if(finePointer){
     hud.style.setProperty('--hy',(e.clientY-r.top)+'px');
   },{passive:true});
 }
-/* Lightning: raios neon suaves nas laterais do fundo */
+/* MoltenMetal (React Bits) portado p/ JS puro: fundo WebGL de metal derretido.
+   Parâmetros do Lucas: cores #73052c/#e20000, núcleo branco, speed .35, scale 4,
+   detail 3, glow 1.6, haze .75, mouseInteraction, flareOnClick, swirl 1,
+   turbulence .2, brightness 1.3, grain .05, drift .3, intro. Leve: DPR<=1.5,
+   pausa com aba oculta, sem WebGL2 ou com reduzir-movimento fica o fundo escuro. */
 (function(){
   if(reduced)return;
-  const cv=$('lightning'),ctx=cv.getContext('2d');let W,H,bolts=[],last=0;
-  function size(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+  const cv=$('molten');
+  const gl=cv.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false,
+    premultipliedAlpha:true,powerPreference:'high-performance'});
+  if(!gl){cv.remove();return}
+  const VS=`#version 300 es
+in vec2 aPosition;void main(){gl_Position=vec4(aPosition,0.,1.);}`;
+  const FS=`#version 300 es
+precision highp float;
+uniform vec2 uRes;uniform float uTime;uniform float uClock;uniform float uIntro;
+uniform vec2 uDrift;uniform vec4 uTrail[12];uniform int uTrailN;
+uniform vec4 uFlare[6];uniform int uFlareN;
+out vec4 outColor;
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.55;
+  for(int i=0;i<3;i++){v+=a*noise(p);p=p*2.03+vec2(17.3,9.1);a*=.5;}return v;}
+vec3 palette(float g){
+  vec3 wine=vec3(.451,.020,.173);      /* #73052c */
+  vec3 red =vec3(.886,0.,0.);          /* #e20000 */
+  vec3 core=vec3(1.);
+  vec3 c=mix(wine,red,smoothstep(.02,.45,g));
+  return mix(c,core,smoothstep(.62,.95,g));
+}
+float heatAt(vec2 uv){
+  float h=0.;
+  for(int i=0;i<12;i++){if(i>=uTrailN)break;vec4 t=uTrail[i];
+    float life=clamp(t.z/.9,0.,1.);vec2 d=(uv-t.xy)/(.16*(1.+.8*life));
+    h=max(h,t.w*(1.-life)*(1.-life)*exp(-dot(d,d)));}
+  for(int i=0;i<6;i++){if(i>=uFlareN)break;vec4 f=uFlare[i];
+    float life=clamp(f.z/1.8,0.,1.);
+    float fall=exp(-3.*life)*(1.-life)*(1.-life);
+    vec2 d=(uv-f.xy)/(.16*(.9+1.6*sqrt(life)));
+    h+=fall*exp(-dot(d,d));}
+  return h;
+}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y;
+  float t=uTime;
+  vec2 p=uv*4.0+uDrift;                       /* scale 4 + drift */
+  float r=length(p);
+  float ang=r*.55+t*.35+p.x*.35;              /* swirl 1 */
+  mat2 warp=mat2(cos(ang),sin(ang),-sin(ang),cos(ang));
+  vec2 q=p;
+  float c=0.;
+  for(int n=0;n<3;n++){                        /* detail 3 */
+    q*=warp*(1.0-.2*.12);                      /* turbulence .2 */
+    float tt=t/(float(n)+3.);
+    q-=vec2(cos(tt-q.x-r)+sin(tt+q.y),sin(tt-q.y)+cos(tt+q.x)+r)*.55;
+    float l=length(vec2(sin(q.x+tt),cos(q.y+tt)));
+    c+=.34/max(l,.05);                         /* glow 1.6 (escala do shader) */
+  }
+  c/=1.9;
+  float heat=heatAt(uv);
+  c*=1.+heat*.55;
+  float g=clamp(max(c-.05,0.)*1.3,0.,1.);      /* haze .75 + brightness 1.3 */
+  g=pow(g,.92);
+  vec3 col=palette(g);
+  float a=clamp(g*1.35,0.,1.)*uIntro;
+  a+= (hash(gl_FragCoord.xy+fract(uClock)*97.)-.5)*.05;  /* grain .05 */
+  outColor=vec4(col*clamp(a,0.,1.),clamp(a,0.,1.));
+}`;
+  function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);
+    gl.compileShader(s);return gl.getShaderParameter(s,gl.COMPILE_STATUS)?s:null}
+  const vs=compile(gl.VERTEX_SHADER,VS),fs=compile(gl.FRAGMENT_SHADER,FS);
+  if(!vs||!fs){cv.remove();return}
+  const prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);
+  gl.bindAttribLocation(prog,0,'aPosition');gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){cv.remove();return}
+  gl.useProgram(prog);
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const U={};['uRes','uTime','uClock','uIntro','uDrift','uTrail','uTrailN','uFlare','uFlareN']
+    .forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+  let W=1,H=1,clock=0,time=.4,last=0,pointer=null,trail=[],flares=[],drift=[0,0];
+  function size(){const dpr=Math.min(devicePixelRatio||1,1.5);
+    W=cv.width=Math.max(1,innerWidth*dpr|0);H=cv.height=Math.max(1,innerHeight*dpr|0)}
   size();addEventListener('resize',size);
-  function makeBolt(){
-    const side=Math.random()<.5, x0=side?Math.random()*W*.22:W-Math.random()*W*.22;
-    const pts=[[x0,-20]];let x=x0,y=-20;
-    while(y<H+20){y+=40+Math.random()*70;x+=(Math.random()-.5)*90;pts.push([x,y])}
-    return{pts,hue:Math.random()<.65?'255,46,80':'0,220,255',life:0,max:26+Math.random()*30};
+  const toUV=e=>[(e.clientX-innerWidth/2)/innerHeight,.5-e.clientY/innerHeight];
+  if(finePointer){
+    addEventListener('pointermove',e=>{pointer=toUV(e)},{passive:true});
+    document.documentElement.addEventListener('pointerleave',()=>pointer=null);
+    addEventListener('pointerdown',e=>{
+      if(e.button!==0)return;
+      if(e.target.closest&&e.target.closest('a,button,input,textarea,select,label,[role="button"],.code'))return;
+      flares.push({at:toUV(e),t:clock});if(flares.length>6)flares.shift();
+    });
   }
-  function draw(t){
-    requestAnimationFrame(draw);
-    if(document.hidden||t-last<50)return; last=t; /* ~20fps: leve */
-    ctx.clearRect(0,0,W,H);
-    if(bolts.length<3&&Math.random()<.35)bolts.push(makeBolt());
-    bolts=bolts.filter(b=>++b.life<b.max);
-    for(const b of bolts){
-      const a=Math.sin(Math.PI*b.life/b.max)*.75;
-      for(const[w,alpha]of[[7,a*.18],[3,a*.55],[1.4,a]]){
-        ctx.beginPath();b.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
-        ctx.strokeStyle=`rgba(${b.hue},${alpha})`;ctx.lineWidth=w;
-        ctx.shadowColor=`rgba(${b.hue},.9)`;ctx.shadowBlur=14;ctx.stroke();
-      }
-    }
-    ctx.shadowBlur=0;
+  const trailData=new Float32Array(48),flareData=new Float32Array(24);
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(document.hidden){last=now;return}
+    const dt=last?Math.min((now-last)/1000,.1):0;last=now;
+    clock+=dt;time+=dt*.35;                    /* speed .35 */
+    const gx=pointer?pointer[0]*.3:0,gy=pointer?pointer[1]*.3:0;   /* drift .3 */
+    const ease=1-Math.exp(-dt/.33);
+    drift[0]+=(gx-drift[0])*ease;drift[1]+=(gy-drift[1])*ease;
+    if(pointer){trail.unshift({at:pointer,t:clock,w:.9});
+      if(trail.length>12)trail.length=12}
+    trail=trail.filter(p=>clock-p.t<.9);
+    flares=flares.filter(f=>clock-f.t<1.8);
+    trailData.fill(0);trail.forEach((p,i)=>trailData.set([p.at[0],p.at[1],clock-p.t,p.w],i*4));
+    flareData.fill(0);flares.forEach((f,i)=>flareData.set([f.at[0],f.at[1],clock-f.t,1],i*4));
+    gl.viewport(0,0,W,H);
+    gl.uniform2f(U.uRes,W,H);gl.uniform1f(U.uTime,time);gl.uniform1f(U.uClock,clock);
+    gl.uniform1f(U.uIntro,Math.min(1,clock/2.4));       /* intro */
+    gl.uniform2f(U.uDrift,drift[0],drift[1]);
+    gl.uniform4fv(U.uTrail,trailData);gl.uniform1i(U.uTrailN,trail.length);
+    gl.uniform4fv(U.uFlare,flareData);gl.uniform1i(U.uFlareN,flares.length);
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES,0,3);
   }
-  requestAnimationFrame(draw);
+  requestAnimationFrame(frame);
 })();
 /* Ghost Cursor: rastro fantasma curto atrás do mouse (só mouse, sem atrapalhar clique) */
 (function(){
