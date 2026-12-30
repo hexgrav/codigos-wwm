@@ -71,6 +71,34 @@
   #update{padding:20px 22px;font-size:16px;color:#00dcff;background:rgba(0,220,255,.08);border:1px solid rgba(0,220,255,.55);
     box-shadow:0 0 18px rgba(0,220,255,.22)}
   #update:hover{background:rgba(0,220,255,.16)}
+  /* TearTicket (referência do Lucas): bilhete rasgável, código no lugar da foto.
+     Arrastar o canhoto (ou clicar) rasga: copia o código, marca usado e vem o próximo. */
+  .ticket{display:flex;align-items:stretch;margin:4px 0 14px;filter:drop-shadow(0 14px 30px rgba(226,0,0,.28));
+    animation:ticketIn .45s cubic-bezier(.2,1.4,.4,1) both;user-select:none}
+  @keyframes ticketIn{from{opacity:0;transform:translateY(16px) rotate(-1.2deg)}to{opacity:1;transform:none}}
+  .ticket-main{flex:1;position:relative;overflow:hidden;padding:20px 22px;border-radius:16px 0 0 16px;
+    background:linear-gradient(120deg,#73052c,#a3001f 55%,#e20000);border:1px solid rgba(255,255,255,.22);border-right:0}
+  .ticket-main::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(300px circle at var(--mx,30%) var(--my,50%),rgba(255,255,255,.28),transparent 65%)}
+  .ticket-tag{font-size:10px;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,255,255,.75)}
+  .ticket-code{font-family:Consolas,monospace;font-size:clamp(24px,5.4vw,38px);font-weight:900;letter-spacing:.14em;
+    color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.45);margin:6px 0 4px;word-break:break-all}
+  .ticket-hint{font-size:13px;color:rgba(255,255,255,.85)}
+  .ticket-stub{position:relative;width:118px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    padding:16px 8px;border-radius:0 16px 16px 0;cursor:grab;touch-action:none;
+    background:linear-gradient(160deg,#8f062f,#5c0422);border:1px solid rgba(255,255,255,.22);border-left:2px dashed rgba(255,255,255,.55);
+    color:#fff;font-weight:900;letter-spacing:.12em;font-size:14px;text-align:center;
+    transform:translateX(var(--tx,0px)) rotate(var(--rot,0deg));transform-origin:left center}
+  .ticket-stub:active{cursor:grabbing}
+  .ticket-stub::before,.ticket-stub::after{content:"";position:absolute;left:-11px;width:20px;height:20px;border-radius:50%;
+    background:#0d0a14;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+  .ticket-stub::before{top:-11px}.ticket-stub::after{bottom:-11px}
+  .ticket-stub .scissors{font-size:24px;filter:drop-shadow(0 0 8px rgba(255,255,255,.5))}
+  .ticket-stub small{font-size:10px;letter-spacing:.18em;color:rgba(255,255,255,.7);font-weight:700}
+  .ticket.tearing .ticket-stub{transition:transform .5s cubic-bezier(.5,-0.2,.7,1),opacity .5s;
+    transform:translate(150px,46px) rotate(24deg);opacity:0}
+  .ticket.tearing .ticket-main{transition:filter .4s;filter:brightness(1.35)}
+  @media(max-width:560px){.ticket-stub{width:92px}}
   .msg{min-height:22px;margin-top:14px;font-size:14px;color:#2bff88}
   .tools{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0 14px}
   .tools button{padding:10px 16px;font-size:13px;color:#c8d3ea;background:#101625;border:1px solid rgba(255,255,255,.12)}
@@ -113,9 +141,19 @@
       </div>
     </div>
     <div class="bar"><i id="fill"></i></div>
-    <div class="next">Próximo: <b id="nextCode">—</b></div>
+    <div class="next">Próximo bilhete: <b id="nextCode">—</b></div>
+    <div class="ticket" id="ticket">
+      <div class="ticket-main" id="ticketMain">
+        <div class="ticket-tag">⬡ HexLab · cupom WWM</div>
+        <div class="ticket-code" id="ticketCode">—</div>
+        <div class="ticket-hint">Rasga o canhoto → o código fica copiado, é só colar no jogo.</div>
+      </div>
+      <div class="ticket-stub" id="ticketStub" role="button" tabindex="0" aria-label="Rasgar bilhete e copiar o código">
+        <span class="scissors">✂️</span>RASGAR<small>arrasta ou clica</small>
+      </div>
+    </div>
     <div class="actions">
-      <button id="copyNext" class="specular"><span>📋 COPIAR PRÓXIMO CÓDIGO</span></button>
+      <button id="copyNext" class="specular"><span>📋 COPIAR SEM RASGAR</span></button>
       <button id="update" class="specular"><span>⟳ ATUALIZAR</span></button>
     </div>
     <div class="msg" id="msg"></div>
@@ -163,7 +201,11 @@ function render(){
   if(done!==lastDone&&lastDone>=0){$('num').classList.remove('pop');void $('num').offsetWidth;$('num').classList.add('pop')}
   lastDone=done;
   const n=next()||'TODOS FEITOS 🎉';
-  if(n!==lastNext){lastNext=n;scramble($('nextCode'),n)}
+  if(n!==lastNext){lastNext=n;scramble($('nextCode'),n);$('ticketCode').textContent=n;
+    const tk=$('ticket');tk.classList.remove('tearing');
+    tk.style.animation='none';void tk.offsetWidth;tk.style.animation='';
+    $('ticketStub').style.setProperty('--tx','0px');
+    $('ticketStub').style.setProperty('--rot','0deg')}
   const q=$('search').value.trim().toUpperCase();
   $('grid').innerHTML=codes.filter(c=>!q||c.includes(q)).map(c=>
     `<div class="code ${used.has(c)?'done':'todo'}" data-c="${c}" title="Clicar copia e marca">${used.has(c)?'✓ ':''}${c}</div>`).join('');
@@ -191,6 +233,47 @@ async function load(announce){
   }
 }
 $('copyNext').onclick=()=>copy(next());
+/* TearTicket: rasgar o canhoto copia o código, marca usado e vem o próximo bilhete.
+   Arrastar pro lado (mouse/dedo) ou clicar/Enter rasga. */
+let tearing=false;
+async function tear(){
+  const code=next();
+  if(tearing)return;
+  if(!code){$('msg').textContent='Nada pendente. 🎉';return}
+  tearing=true;
+  $('ticket').classList.add('tearing');
+  await new Promise(r=>setTimeout(r,reduced?30:480));
+  await copy(code);
+  $('msg').textContent='🎟️ Bilhete rasgado! Código copiado: '+code+' — cola no jogo e rasga o próximo.';
+  tearing=false;
+}
+(function(){
+  const stub=$('ticketStub');let startX=null,moved=0;
+  stub.addEventListener('pointerdown',e=>{startX=e.clientX;moved=0;stub.setPointerCapture(e.pointerId)});
+  stub.addEventListener('pointermove',e=>{
+    if(startX===null||tearing)return;
+    moved=Math.max(0,e.clientX-startX);
+    stub.style.setProperty('--tx',moved+'px');
+    stub.style.setProperty('--rot',(moved/9)+'deg');
+    if(moved>95){startX=null;tear()}
+  });
+  stub.addEventListener('pointerup',()=>{
+    if(startX===null)return;
+    const wasClick=moved<8;startX=null;
+    if(wasClick){tear();return}
+    stub.style.transition='transform .3s cubic-bezier(.2,1.6,.4,1)';
+    stub.style.setProperty('--tx','0px');stub.style.setProperty('--rot','0deg');
+    setTimeout(()=>stub.style.transition='',320);
+  });
+  stub.addEventListener('pointercancel',()=>{startX=null;
+    stub.style.setProperty('--tx','0px');stub.style.setProperty('--rot','0deg')});
+  stub.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tear()}});
+  $('ticketMain').addEventListener('pointermove',e=>{
+    const r=e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--mx',(e.clientX-r.left)+'px');
+    e.currentTarget.style.setProperty('--my',(e.clientY-r.top)+'px');
+  },{passive:true});
+})();
 $('update').onclick=()=>load(true);
 $('skip').onclick=()=>{const n=next();if(n){used.add(n);save();render();$('msg').textContent='Pulado: '+n}};
 $('reset').onclick=()=>{if(confirm('Zerar todo o progresso salvo?')){used.clear();save();render();$('msg').textContent='Progresso zerado.'}};
@@ -237,7 +320,7 @@ float fbm(vec2 p){float v=0.,a=.55;
   for(int i=0;i<3;i++){v+=a*noise(p);p=p*2.03+vec2(17.3,9.1);a*=.5;}return v;}
 vec3 palette(float g){
   vec3 wine=vec3(.451,.020,.173);      /* #73052c dominante */
-  vec3 red =vec3(.68,.015,.04);         /* vermelho escurecido (era #e20000) */
+  vec3 red =vec3(.68,.015,.04);        /* vermelho escurecido (era #e20000) */
   vec3 core=vec3(.91,.62,.70);         /* rosé contido, só nos pontos mais quentes */
   vec3 c=mix(wine,red,smoothstep(.08,.58,g));
   return mix(c,core,smoothstep(.80,.99,g));
