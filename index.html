@@ -11,12 +11,12 @@
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#0a0208;color:#e8ecf5;font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;overflow-x:hidden;
     padding:28px 16px 60px}
-  /* MoltenMetal: metal derretido vinho #73052c -> vermelho #e20000, núcleo branco */
-  #molten{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.95}
-  /* Véu escuro por cima do fundo: mantém o texto legível sem matar o efeito */
+  /* MoltenMetal suavizado: vinho #73052c dominante, vermelho escurecido, núcleo rosé contido */
+  #molten{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.72}
+  /* Véu escuro forte por cima do fundo: tira o estouro e mantém o texto legível */
   body::before{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;
-    background:radial-gradient(1000px 620px at 50% 0%,transparent 45%,rgba(5,1,4,.38) 100%),
-    linear-gradient(rgba(5,1,4,.10),rgba(5,1,4,.34))}
+    background:radial-gradient(1000px 620px at 50% 0%,rgba(5,1,4,.04) 0%,rgba(5,1,4,.42) 100%),
+    linear-gradient(rgba(5,1,4,.20),rgba(5,1,4,.46))}
   #ghost{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
   .wrap{max-width:880px;margin:0 auto;position:relative;z-index:2;animation:rise .6s ease both}
   @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -236,11 +236,11 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 float fbm(vec2 p){float v=0.,a=.55;
   for(int i=0;i<3;i++){v+=a*noise(p);p=p*2.03+vec2(17.3,9.1);a*=.5;}return v;}
 vec3 palette(float g){
-  vec3 wine=vec3(.451,.020,.173);      /* #73052c */
-  vec3 red =vec3(.886,0.,0.);          /* #e20000 */
-  vec3 core=vec3(1.);
-  vec3 c=mix(wine,red,smoothstep(.02,.45,g));
-  return mix(c,core,smoothstep(.62,.95,g));
+  vec3 wine=vec3(.451,.020,.173);      /* #73052c dominante */
+  vec3 red =vec3(.68,.015,.04);         /* vermelho escurecido (era #e20000) */
+  vec3 core=vec3(.91,.62,.70);         /* rosé contido, só nos pontos mais quentes */
+  vec3 c=mix(wine,red,smoothstep(.08,.58,g));
+  return mix(c,core,smoothstep(.80,.99,g));
 }
 float heatAt(vec2 uv){
   float h=0.;
@@ -251,7 +251,7 @@ float heatAt(vec2 uv){
     float life=clamp(f.z/1.8,0.,1.);
     float fall=exp(-3.*life)*(1.-life)*(1.-life);
     vec2 d=(uv-f.xy)/(.16*(.9+1.6*sqrt(life)));
-    h+=fall*exp(-dot(d,d));}
+    h+=.5*fall*exp(-dot(d,d));}
   return h;
 }
 void main(){
@@ -268,15 +268,15 @@ void main(){
     float tt=t/(float(n)+3.);
     q-=vec2(cos(tt-q.x-r)+sin(tt+q.y),sin(tt-q.y)+cos(tt+q.x)+r)*.55;
     float l=length(vec2(sin(q.x+tt),cos(q.y+tt)));
-    c+=.34/max(l,.05);                         /* glow 1.6 (escala do shader) */
+    c+=.27/max(l,.05);                         /* glow reduzido p/ não estourar */
   }
   c/=1.9;
   float heat=heatAt(uv);
-  c*=1.+heat*.55;
-  float g=clamp(max(c-.05,0.)*1.3,0.,1.);      /* haze .75 + brightness 1.3 */
-  g=pow(g,.92);
+  c*=1.+heat*.26;
+  float g=clamp(max(c-.07,0.)*.95,0.,1.);      /* brightness .95 (era 1.3) */
+  g=pow(g,1.05);
   vec3 col=palette(g);
-  float a=clamp(g*1.35,0.,1.)*uIntro;
+  float a=clamp(g*1.2,0.,1.)*uIntro;
   a+= (hash(gl_FragCoord.xy+fract(uClock)*97.)-.5)*.05;  /* grain .05 */
   outColor=vec4(col*clamp(a,0.,1.),clamp(a,0.,1.));
 }`;
@@ -316,7 +316,7 @@ void main(){
     const gx=pointer?pointer[0]*.3:0,gy=pointer?pointer[1]*.3:0;   /* drift .3 */
     const ease=1-Math.exp(-dt/.33);
     drift[0]+=(gx-drift[0])*ease;drift[1]+=(gy-drift[1])*ease;
-    if(pointer){trail.unshift({at:pointer,t:clock,w:.9});
+    if(pointer){trail.unshift({at:pointer,t:clock,w:.42});
       if(trail.length>12)trail.length=12}
     trail=trail.filter(p=>clock-p.t<.9);
     flares=flares.filter(f=>clock-f.t<1.8);
